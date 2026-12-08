@@ -297,6 +297,7 @@ SCREENS.review = async (root) => {
         <div class="review-stage">
           ${src ? `<video id="rev-vid" src="${esc(src)}" controls autoplay loop></video>` : `<div class="clip-media" style="width:320px;border-radius:12px">Preview unavailable</div>`}
           <div class="review-meta"><div class="t">${esc(it.clip.title)}</div><div class="r">${scoreBadge(it.clip, "score")} · ${clock(it.clip.start)}–${clock(it.clip.end)} · ${Math.round(it.clip.end - it.clip.start)}s — ${esc(it.clip.reason)}</div>
+            ${it.clip.virality && it.clip.virality.hook < 13 ? `<div class="r" style="margin-top:6px;color:var(--warn,#e0a93a)">Weak hook (${it.clip.virality.hook}/25) — the first 3 seconds may not grab attention. Consider a tighter start.</div>` : ""}
             ${it.clip.description ? `<div class="r" style="margin-top:8px;color:var(--text)">${esc(it.clip.description)}</div>` : ""}
             ${(it.clip.hashtags && it.clip.hashtags.length) ? `<div class="r" style="margin-top:4px;color:var(--signal)">${esc(it.clip.hashtags.map((h) => "#" + h).join(" "))}</div>` : ""}
             ${(it.clip.description || (it.clip.hashtags && it.clip.hashtags.length)) ? `<button class="btn btn-ghost" id="rev-copy" style="margin-top:8px">Copy caption</button>` : ""}
