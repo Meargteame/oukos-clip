@@ -135,9 +135,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (method === "GET" && parts[1] === "usage") return sendJson(res, 200, usageSummary());
     if (method === "GET" && parts[1] === "jobs" && parts.length === 2) return sendJson(res, 200, listJobs());
     if (method === "POST" && parts[1] === "jobs" && parts.length === 2) {
-      const urls = parseUrls((await readJson(req)).urls);
+      const body = await readJson(req);
+      const urls = parseUrls(body.urls);
       if (!urls.length) return sendJson(res, 400, { error: "Paste at least one http(s) link." });
-      return sendJson(res, 201, addJobs(urls));
+      const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 500) : undefined;
+      return sendJson(res, 201, addJobs(urls, prompt));
     }
     if (parts[1] === "jobs" && parts[2]) {
       const id = parts[2];

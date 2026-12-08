@@ -1,0 +1,4 @@
+packages:
+  - "my-platform"   # landing + account site (canonical; supersedes the older entry-point copy)
+  - "web"           # web version of the clip engine
+  - "desktop"       # Electron desktop app

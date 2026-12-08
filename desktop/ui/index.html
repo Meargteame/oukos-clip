@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>farmclip</title>
+    <link rel="icon" href="./logo-mark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="./logo-mark.png" alt="" />
+          <span>farmclip</span>
+        </div>
+        <nav class="nav" id="nav"></nav>
+        <div class="sidebar-foot">
+          <div class="me" id="me"></div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="crumb"><span id="crumb-scope">Personal</span> / <b id="crumb-page">Clip</b></div>
+          <div class="spacer"></div>
+          <div class="stat" id="topstat"></div>
+        </header>
+        <div class="canvas"><div class="canvas-inner" id="screen"></div></div>
+      </main>
+    </div>
+
+    <div id="toast"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -19,6 +19,7 @@ import {
 } from "./highlights.ts";
 import { analyzeFaces, planCamera } from "./reframe.ts";
 import { renderClip, type Framing } from "./render.ts";
+import { translateWords } from "./translate.ts";
 import { downloadCaptions, fetchVideoInfo, isYouTubeUrl, type VideoInfo } from "./youtube.ts";
 
 export type JobStatus = "queued" | "fetching" | "transcribing" | "picking" | "rendering" | "done" | "error";
@@ -40,6 +41,8 @@ export interface Job {
   readonly id: string;
   readonly url: string;
   readonly createdAt: number;
+  /** Optional focus for clip picking, e.g. "funny moments" or "clips about pricing". */
+  readonly prompt?: string;
   title?: string;
   channel?: string;
   duration?: number;
@@ -111,9 +114,18 @@ export function listJobs(): readonly Job[] {
   return jobs;
 }
 
-export function addJobs(urls: readonly string[]): Job[] {
+export function addJobs(urls: readonly string[], prompt?: string): Job[] {
+  const focus = prompt?.trim();
   const added = urls.map(
-    (url): Job => ({ id: randomUUID().slice(0, 8), url, createdAt: Date.now(), status: "queued", message: "Waiting", clips: [] }),
+    (url): Job => ({
+      id: randomUUID().slice(0, 8),
+      url,
+      createdAt: Date.now(),
+      ...(focus ? { prompt: focus } : {}),
+      status: "queued",
+      message: "Waiting",
+      clips: [],
+    }),
   );
   jobs.push(...added);
   void save();
@@ -300,6 +312,27 @@ async function prepareStage(job: Job, controller: AbortController): Promise<Prep
     if (!picked.length) throw new Error("Gemini did not find any usable clips.");
     job.clips = picked.map((clip, index) => ({ ...clip, id: String(index + 1), status: "pending", review: "unreviewed" }));
   }
+
+  // Optionally translate the burned-in captions. Gemini picks on the original transcript (above) for
+  // accuracy; only the words shown on screen are translated. Cached so a resume doesn't re-translate.
+  if (config.burnCaptions && config.captionTranslateTo && words && words.length) {
+    const translatedFile = path.join(dir, `captions.${config.captionTranslateTo}.json`);
+    if (resuming && (await exists(translatedFile))) {
+      words = JSON.parse(await readFile(translatedFile, "utf8")) as Word[];
+    } else {
+      update(job, { status: "picking", message: `Translating captions to ${config.captionTranslateTo}` });
+      try {
+        words = await translateWords(words, config.captionTranslateTo, async (prompt, schema) =>
+          generateJson({ parts: [{ text: prompt }], schema, onUsage: (u) => addJobUsage(job, u), signal }),
+        );
+        await writeFile(translatedFile, JSON.stringify(words), "utf8");
+      } catch (error) {
+        if (signal.aborted) throw error;
+        console.warn(`[${job.id}] caption translation failed, keeping the original:`, error);
+      }
+    }
+  }
+
   const left = job.clips.filter((c) => c.status !== "ready").length;
   update(job, {
     status: "rendering",
@@ -313,6 +346,7 @@ async function pickClips(job: Job, info: VideoInfo, words: Word[] | undefined, s
     count: config.clipsPerVideo,
     minSeconds: config.minClipSeconds,
     maxSeconds: config.maxClipSeconds,
+    ...(job.prompt ? { prompt: job.prompt } : {}),
   };
   // Ask for a couple of spare ideas so overlaps/rejects still leave enough clips.
   const askSettings = { ...settings, count: settings.count + 2 };
@@ -391,7 +425,7 @@ async function renderStage(prepared: Prepared): Promise<void> {
     Object.assign(clip, { framing: framing.mode, framingNote: note });
     update(job, { message: `Clip ${index + 1} of ${clips.length}: rendering` });
     const attempt = () =>
-      renderClip({ video: info.video, audio: info.audio, start: clip.start, end: clip.end, words, framing, dir, fileName, signal });
+      renderClip({ video: info.video, audio: info.audio, start: clip.start, end: clip.end, words, keywords: clip.keywords, framing, dir, fileName, signal });
     try {
       try {
         await attempt();

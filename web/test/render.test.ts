@@ -27,3 +27,20 @@ test("ASS events are relative to the clip start and highlight one word at a time
   assert.ok(ass.includes("BUTX"), "braces are stripped so they can't inject ASS tags");
   assert.match(ass, /PlayResY: 1280/);
 });
+
+test("a caption template changes font, colour and case", async () => {
+  const { CAPTION_TEMPLATES } = await import("../src/render.ts");
+  const clean = CAPTION_TEMPLATES.find((t) => t.id === "clean");
+  assert.ok(clean);
+  const ass = buildAss(words, 100, 104, 720, 1280, clean);
+  assert.match(ass, /Style: Default,Arial,/); // font changed
+  assert.ok(ass.includes("people") && !ass.includes("PEOPLE"), "sentence case kept (not uppercased)");
+  assert.match(ass, /\\1c&H0036E8CC&/); // lime highlight (literal backslash-1c)
+});
+
+test("the 'plain' template adds no highlight tags", async () => {
+  const { CAPTION_TEMPLATES } = await import("../src/render.ts");
+  const plain = CAPTION_TEMPLATES.find((t) => t.id === "plain");
+  const ass = buildAss(words, 100, 104, 720, 1280, plain);
+  assert.doesNotMatch(ass, /\\1c&H/, "no colour-switch tags");
+});

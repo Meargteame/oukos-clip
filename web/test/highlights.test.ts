@@ -95,3 +95,32 @@ test("transcript prompt has timestamped lines and skips sound tags", () => {
   assert.doesNotMatch(text, /Music/);
   assert.match(buildTranscriptPrompt(words, { title: "My Video", channel: "" }, settings), /Pick the 3 best moments/);
 });
+
+test("a prompt focuses the picking instructions", () => {
+  const words = makeWords(20);
+  const prompt = buildTranscriptPrompt(words, { title: "V", channel: "" }, { ...settings, prompt: "funny moments" });
+  assert.match(prompt, /looking for: "funny moments"/);
+  assert.doesNotMatch(buildTranscriptPrompt(words, { title: "V", channel: "" }, settings), /looking for/);
+});
+
+test("virality sub-scores parse into a 0-100 total and a 1-10 score", () => {
+  const [idea] = parseClipIdeas({
+    clips: [
+      { title: "A", reason: "r", hook: 22, flow: 20, value: 19, trend: 18, start_seconds: 1, end_seconds: 40, first_words: "a", last_words: "b" },
+    ],
+  });
+  assert.ok(idea?.virality);
+  assert.equal(idea.virality.total, 79);
+  assert.equal(idea.score, 8); // round(79/10)
+});
+
+test("clips with a virality total outrank by it, not the derived score", () => {
+  const picked = selectClips(
+    [
+      { title: "low", reason: "", score: 9, start: 0, end: 30 },
+      { title: "high", reason: "", score: 8, virality: { hook: 25, flow: 25, value: 25, trend: 20, total: 95 }, start: 60, end: 90 },
+    ],
+    2,
+  );
+  assert.equal(picked[0].title, "high");
+});

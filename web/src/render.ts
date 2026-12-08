@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { CAPTION_TEMPLATES, DEFAULT_TEMPLATE, getCaptionTemplate, type CaptionTemplate } from "./caption-templates.ts";
 import { isSoundTag, type Word } from "./captions.ts";
 import { config } from "./config.ts";
 import { disableEncoder, pickEncoder } from "./encoder.ts";
@@ -8,10 +9,9 @@ import { run } from "./exec.ts";
 import { buildCropCommands, type CameraKey } from "./reframe.ts";
 import type { StreamInput } from "./youtube.ts";
 
-const MAX_WORDS_PER_LINE = 3;
+export { CAPTION_TEMPLATES };
+
 const MAX_GAP_SECONDS = 0.6;
-const HIGHLIGHT = "&H0000E5FF&"; // ASS colours are &HBBGGRR -> warm yellow
-const WHITE = "&H00FFFFFF&";
 
 function assTime(seconds: number): string {
   const cs = Math.max(0, Math.round(seconds * 100));
@@ -21,23 +21,23 @@ function assTime(seconds: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
 }
 
-function clean(text: string): string {
-  return text
+function clean(text: string, uppercase: boolean): string {
+  const out = text
     .replace(/[{}\\]/g, "")
     .replace(/[.,;:"“”]+/g, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
+    .trim();
+  return uppercase ? out.toUpperCase() : out;
 }
 
 /** Split words into short caption groups, breaking on pauses and sentence ends. */
-export function groupCaptionWords(words: readonly Word[]): Word[][] {
+export function groupCaptionWords(words: readonly Word[], maxWordsPerLine = DEFAULT_TEMPLATE.maxWordsPerLine): Word[][] {
   const groups: Word[][] = [];
   let current: Word[] = [];
   for (const word of words) {
     const previous = current.at(-1);
     const pause = previous ? word.start - previous.end > MAX_GAP_SECONDS : false;
-    if (current.length && (current.length >= MAX_WORDS_PER_LINE || pause)) {
+    if (current.length && (current.length >= maxWordsPerLine || pause)) {
       groups.push(current);
       current = [];
     }
@@ -53,19 +53,33 @@ export function groupCaptionWords(words: readonly Word[]): Word[][] {
 
 /**
  * Build an ASS subtitle file for one clip: big centred words, current word highlighted.
- * Word times are shifted so the clip starts at 0.
+ * Word times are shifted so the clip starts at 0. The look comes from `template`.
  */
-export function buildAss(words: readonly Word[], clipStart: number, clipEnd: number, width: number, height: number): string {
+const kwToken = (s: string) => s.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+export function buildAss(
+  words: readonly Word[],
+  clipStart: number,
+  clipEnd: number,
+  width: number,
+  height: number,
+  template: CaptionTemplate = DEFAULT_TEMPLATE,
+  keywords: readonly string[] = [],
+): string {
+  const up = template.uppercase;
+  // Words Gemini flagged as important get the accent colour throughout the line, so they pop.
+  const keywordTokens = new Set(keywords.map(kwToken).filter(Boolean));
   const inClip = words
-    .filter((w) => w.end > clipStart && w.start < clipEnd && !isSoundTag(w.text) && clean(w.text))
+    .filter((w) => w.end > clipStart && w.start < clipEnd && !isSoundTag(w.text) && clean(w.text, up))
     .map((w) => ({
       text: w.text,
       start: Math.max(0, w.start - clipStart),
       end: Math.min(clipEnd, w.end) - clipStart,
     }));
-  const fontSize = Math.round(height * 0.058);
-  const outline = Math.max(2, Math.round(height * 0.004));
-  const marginV = Math.round(height * 0.28);
+  const fontSize = Math.round(height * template.sizePct);
+  const outline = Math.max(2, Math.round(height * template.outlinePct));
+  const marginV = Math.round(height * template.marginVPct);
+  const bold = template.bold ? -1 : 0;
   const header = [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -76,14 +90,14 @@ export function buildAss(words: readonly Word[], clipStart: number, clipEnd: num
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: Default,Arial Black,${fontSize},${WHITE},${WHITE},&H00000000&,&H80000000&,-1,0,0,0,100,100,0,0,1,${outline},1,2,${Math.round(width * 0.06)},${Math.round(width * 0.06)},${marginV},1`,
+    `Style: Default,${template.font},${fontSize},${template.primary},${template.primary},${template.outline},${template.box},${bold},0,0,0,100,100,0,0,${template.borderStyle},${outline},1,${template.alignment},${Math.round(width * 0.06)},${Math.round(width * 0.06)},${marginV},1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
 
   const events: string[] = [];
-  const groups = groupCaptionWords(inClip);
+  const groups = groupCaptionWords(inClip, template.maxWordsPerLine);
   groups.forEach((group, groupIndex) => {
     const nextGroup = groups[groupIndex + 1];
     // Keep the line on screen until the next one starts if the gap is short.
@@ -93,8 +107,14 @@ export function buildAss(words: readonly Word[], clipStart: number, clipEnd: num
       const start = word.start;
       const end = wordIndex + 1 < group.length ? group[wordIndex + 1].start : groupEnd;
       if (end <= start) return;
+      const colored = (w: string) =>
+        template.highlightMode === "color" ? `{\\1c${template.highlight}}${w}{\\1c${template.primary}}` : w;
       const text = group
-        .map((w, i) => (i === wordIndex ? `{\\1c${HIGHLIGHT}}${clean(w.text)}{\\1c${WHITE}}` : clean(w.text)))
+        .map((w, i) => {
+          const t = clean(w.text, up);
+          // The current (karaoke) word, and any keyword, get the accent colour.
+          return i === wordIndex || keywordTokens.has(kwToken(w.text)) ? colored(t) : t;
+        })
         .join(" ");
       events.push(`Dialogue: 0,${assTime(start)},${assTime(end)},Default,,0,0,0,,${text}`);
     });
@@ -130,6 +150,7 @@ export interface RenderJob {
   readonly start: number;
   readonly end: number;
   readonly words?: readonly Word[];
+  readonly keywords?: readonly string[];
   readonly framing: Framing;
   /** Directory to write into; file names are relative to it. */
   readonly dir: string;
@@ -174,7 +195,8 @@ async function buildVideoFilter(job: RenderJob): Promise<string> {
 
   if (config.burnCaptions && job.words?.length) {
     const assName = `${base}.ass`;
-    await writeFile(path.join(job.dir, assName), buildAss(job.words, job.start, job.end, w, h), "utf8");
+    const template = getCaptionTemplate(config.captionTemplate);
+    await writeFile(path.join(job.dir, assName), buildAss(job.words, job.start, job.end, w, h, template, job.keywords), "utf8");
     // Relative path (ffmpeg runs in job.dir) avoids Windows drive-letter escaping in the filter.
     graph += `,subtitles=${assName}`;
   }

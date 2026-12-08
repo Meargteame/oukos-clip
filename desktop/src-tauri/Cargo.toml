@@ -1,0 +1,23 @@
+[package]
+name = "farmclip"
+version = "0.2.0"
+description = "farmclip desktop — turn long videos into short clips"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "farmclip_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", features = ["json"] }
+tokio = { version = "1", features = ["time"] }
+
+[profile.dev]
+incremental = true

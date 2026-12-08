@@ -43,6 +43,10 @@ export const config = {
   maxSourceHeight: Math.round(num("MAX_SOURCE_HEIGHT", 1080)),
   captionLanguage: (process.env.CAPTION_LANGUAGE ?? "").trim(),
   burnCaptions: (process.env.BURN_CAPTIONS ?? "true").trim().toLowerCase() !== "false",
+  /** Caption look: an id from caption-templates.ts (e.g. "classic", "lime", "box"). */
+  captionTemplate: (process.env.CAPTION_TEMPLATE ?? "").trim() || "classic",
+  /** Translate captions into this language (e.g. "Spanish", "French"). Empty = keep the original. */
+  captionTranslateTo: (process.env.CAPTION_TRANSLATE_TO ?? "").trim(),
   /** auto = follow faces/speaker (falls back to fit when there are no faces); center; fit. */
   reframe: (["auto", "center", "fit"] as const).find((m) => m === (process.env.REFRAME ?? "").trim().toLowerCase()) ?? "auto",
   python: (process.env.PYTHON_PATH ?? "").trim() || "python",

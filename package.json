@@ -1,15 +1,12 @@
 {
-  "name": "oukos-clip",
+  "name": "oukos-clip-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "Local batch clipper: YouTube links in, vertical short clips out.",
-  "type": "module",
-  "engines": {
-    "node": ">=23.6"
-  },
+  "description": "oukos-clip monorepo: my-platform (landing+account site), web (web clip engine), desktop (Electron). entry-point/ is a dormant backup copy of my-platform.",
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/server.ts",
-    "dev": "node --watch --env-file-if-exists=.env src/server.ts",
-    "test": "node --test \"test/**/*.test.ts\""
+    "landing": "cd my-platform && npm run dev",
+    "web": "cd web && pnpm start",
+    "desktop": "cd desktop && pnpm start",
+    "install:all": "pnpm --filter entry-point install && pnpm --filter web install && pnpm --filter desktop install"
   }
 }

@@ -257,14 +257,14 @@ Two-week sprints, two developers. **D** = desktop work, **W** = website work.
 
 | Feature | Build |
 |---|---|
-| Prompted clipping | Prompt box beside the links ("funny moments", "clips about pricing"), passed into the pick prompt. Genre auto-detect. |
-| Virality score v2 | Hook / Flow / Value / Trend sub-scores (0–25 each) with a reason each, shown on the clip card. |
+| Prompted clipping | ✅ done: prompt box on Clip screen → engine `rules()` focus; plumbed engine+Rust+UI; tested + verified live. (Genre auto-detect still to do.) |
+| Virality score v2 | ✅ done: Hook/Flow/Value/Trend (0–25) → 0–100 total, shown on clip cards with breakdown on hover; verified live (90/100 from Gemini). |
 | Hook check | Second pass on the first 3 seconds; suggests a tighter start or a text hook. |
 | Kept-rate tracking | Each keep/reject reported (anonymised) with the prompt version so prompts can be A/B tested across users. Needs the AI proxy. |
-| Caption templates | `buildAss` becomes a JSON-template renderer (font, colours, outline, position, words per line, highlight, animation). 12 presets. |
-| Keywords and emojis | Gemini marks keywords per line; the template styles them. |
-| Caption translation | Translate words, re-time within each caption group. |
-| Titles, descriptions, hashtags | Generated in the same pick call. |
+| Caption templates | ✅ done: `buildAss` is a template renderer (`src/caption-templates.ts`); 12 presets; CAPTION_TEMPLATE setting; picker in Settings; tested. |
+| Keywords and emojis | ✅ done: Gemini marks keywords → captions colour them; emojis go into the generated caption (reliable, no burned-in tofu). |
+| Caption translation | ✅ done: `src/translate.ts` translates lines and re-times within each span; CAPTION_TRANSLATE_TO setting + Settings field; tested. |
+| Titles, descriptions, hashtags | ✅ done: in the same pick call (schema + rules); Copy caption button in Review; tested. |
 | Fast review | Keyboard shortcuts, bulk keep/reject, "keep all above score X". |
 
 ### Sprints 7–9: editor and reframe (desktop)

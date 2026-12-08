@@ -13,6 +13,7 @@
     "build:zip": "npm run build:backend && electron-builder --win zip"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "electron": "^33.0.0",
     "electron-builder": "^25.1.0"
   },
@@ -24,6 +25,9 @@
     "productName": "oukos clip",
     "asar": false,
     "electronDist": "node_modules/electron/dist",
+    "electronLanguages": [
+      "en-US"
+    ],
     "directories": {
       "output": "dist"
     },
@@ -35,12 +39,32 @@
       "settings.js",
       "assets/**",
       "backend/**",
-      "!node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin}/**"
+      "!node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/win32/x64/{DirectML,dxcompiler}.dll"
     ],
     "extraResources": [
-      { "from": "../public", "to": "public", "filter": ["**/*"] },
-      { "from": "../models", "to": "models", "filter": ["**/*"] },
-      { "from": "bin", "to": "bin", "filter": ["*.exe"] }
+      {
+        "from": "../web/public",
+        "to": "public",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../web/models",
+        "to": "models",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "*.exe"
+        ]
+      }
     ],
     "win": {
       "target": "nsis",

@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const srcDir = path.resolve(here, "..", "..", "src");
+const srcDir = path.resolve(here, "..", "..", "web", "src");
 const outDir = path.resolve(here, "..", "backend");
 
 rmSync(outDir, { recursive: true, force: true });

@@ -1,7 +1,31 @@
-node_modules/
-.env
-data/
-output/
+# Per-package
+entry-point/node_modules/
+web/node_modules/
+desktop/node_modules/
+
+# Env secrets
+web/.env
+entry-point/.env
+desktop/.env
+
+# Build output
+web/data/
+web/output/
+desktop/dist/
+entry-point/dist/
+
+# OS / editor
 *.log
 .DS_Store
 Thumbs.db
+
+# Rust build artifacts
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+
+# Separate repos (their own git + remotes; committed independently)
+my-platform/
+entry-point/
+
+# Design-skill scratch
+**/.taste-skill/
