@@ -170,8 +170,8 @@ async function buildVideoFilter(job: RenderJob): Promise<string> {
 
   if (job.framing.mode === "track") {
     const { sourceWidth: sw, sourceHeight: sh, keys } = job.framing;
-    const cropW = even(Math.min(sw, (sh * 9) / 16));
-    const cropH = even(Math.min(sh, (sw * 16) / 9));
+    const cropW = even(Math.min(sw, (sh * config.aspectW) / config.aspectH));
+    const cropH = even(Math.min(sh, (sw * config.aspectH) / config.aspectW));
     const { initialX, script } = buildCropCommands(keys, duration, FPS, sw, cropW);
     await writeFile(path.join(job.dir, `${base}.cmd`), script, "utf8");
     // fps first so sendcmd timing matches output frames; sendcmd moves the crop window.
@@ -190,7 +190,9 @@ async function buildVideoFilter(job: RenderJob): Promise<string> {
       `[fg]scale=${w}:-2:flags=lanczos[fgs];` +
       `[bgb][fgs]overlay=(W-w)/2:(H-h)/2,setsar=1`;
   } else {
-    graph = `[0:v]fps=${FPS},crop=w=min(iw\\,ih*9/16):h=min(ih\\,iw*16/9),scale=${w}:${h}:flags=lanczos,setsar=1`;
+    const ar = `${config.aspectW}/${config.aspectH}`;
+    const arInv = `${config.aspectH}/${config.aspectW}`;
+    graph = `[0:v]fps=${FPS},crop=w=min(iw\\,ih*${ar}):h=min(ih\\,iw*${arInv}),scale=${w}:${h}:flags=lanczos,setsar=1`;
   }
 
   if (config.burnCaptions && job.words?.length) {

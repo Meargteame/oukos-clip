@@ -88,6 +88,9 @@ fn settings_env(settings: &Value) -> Vec<(String, String)> {
     if let Some(v) = s("reframe") {
         put("REFRAME", v);
     }
+    if let Some(v) = s("aspect") {
+        put("OUTPUT_ASPECT", v);
+    }
     if let Some(v) = s("encoder") {
         put("ENCODER", v);
     }
@@ -140,6 +143,11 @@ impl Engine {
         if let Some(bin) = bin_dir(resource_dir) {
             cmd.env("FFMPEG_PATH", bin.join("ffmpeg.exe"));
             cmd.env("YTDLP_PATH", bin.join("yt-dlp.exe"));
+        }
+        // Bundled face-detection runtime (pruned onnxruntime-node). In dev it resolves from node_modules.
+        let ort = resource_dir.join("onnxruntime-node");
+        if ort.exists() {
+            cmd.env("ORT_PATH", &ort);
         }
         #[cfg(windows)]
         {

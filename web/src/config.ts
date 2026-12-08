@@ -20,6 +20,19 @@ function even(value: number): number {
 
 const outputHeight = even(num("OUTPUT_HEIGHT", 1280));
 
+/** Parse an "w:h" aspect ("9:16", "1:1", "16:9"); anything invalid falls back to vertical 9:16. */
+export function parseAspect(raw: string): { w: number; h: number } {
+  const m = /^(\d+):(\d+)$/.exec(raw.trim());
+  if (m) {
+    const w = Number(m[1]);
+    const h = Number(m[2]);
+    if (w > 0 && h > 0) return { w, h };
+  }
+  return { w: 9, h: 16 };
+}
+
+const aspect = parseAspect(process.env.OUTPUT_ASPECT ?? "9:16");
+
 export const config = {
   root,
   port: num("PORT", 4321),
@@ -39,7 +52,10 @@ export const config = {
   minClipSeconds: num("MIN_CLIP_SECONDS", 20),
   maxClipSeconds: num("MAX_CLIP_SECONDS", 75),
   outputHeight,
-  outputWidth: even((outputHeight * 9) / 16),
+  outputWidth: even((outputHeight * aspect.w) / aspect.h),
+  /** Output aspect ratio: 9:16 (vertical), 1:1 (square) or 16:9 (wide). */
+  aspectW: aspect.w,
+  aspectH: aspect.h,
   maxSourceHeight: Math.round(num("MAX_SOURCE_HEIGHT", 1080)),
   captionLanguage: (process.env.CAPTION_LANGUAGE ?? "").trim(),
   burnCaptions: (process.env.BURN_CAPTIONS ?? "true").trim().toLowerCase() !== "false",

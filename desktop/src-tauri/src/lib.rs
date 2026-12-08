@@ -116,6 +116,7 @@ fn default_settings() -> Value {
         "minClipSeconds": 20,
         "maxClipSeconds": 75,
         "reframe": "auto",
+        "aspect": "9:16",
         "burnCaptions": true,
         "captionTemplate": "classic",
         "captionTranslateTo": "",

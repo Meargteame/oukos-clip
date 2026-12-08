@@ -3,3 +3,4 @@ dist/
 backend/
 bin/*.exe
 bin/node.exe
+engine-dist/

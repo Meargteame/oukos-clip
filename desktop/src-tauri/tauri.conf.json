@@ -24,6 +24,13 @@
   "bundle": {
     "active": true,
     "targets": "nsis",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": {
+      "../engine-dist/backend": "backend",
+      "../engine-dist/onnxruntime-node": "onnxruntime-node",
+      "../engine-dist/models": "models",
+      "../engine-dist/node.exe": "node.exe",
+      "../engine-dist/bin": "bin"
+    }
   }
 }

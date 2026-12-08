@@ -10,7 +10,8 @@
     "start": "npm run build:backend && electron .",
     "dev": "npm run build:backend && electron . --dev",
     "build": "npm run build:backend && electron-builder --win",
-    "build:zip": "npm run build:backend && electron-builder --win zip"
+    "build:zip": "npm run build:backend && electron-builder --win zip",
+    "build:installer": "node scripts/build-backend.mjs && node scripts/stage-engine.mjs && tauri build"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

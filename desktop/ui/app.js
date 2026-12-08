@@ -492,6 +492,13 @@ SCREENS.settings = async (root) => {
           <option value="1920"${s.outputHeight==1920?" selected":""}>1080 × 1920 — slower</option>
         </select>
       </label>
+      <label class="field"><span>Aspect ratio</span>
+        <select class="input" id="s-aspect">
+          <option value="9:16"${(s.aspect||"9:16")==="9:16"?" selected":""}>9:16 — vertical (TikTok, Reels, Shorts)</option>
+          <option value="1:1"${(s.aspect||"9:16")==="1:1"?" selected":""}>1:1 — square</option>
+          <option value="16:9"${(s.aspect||"9:16")==="16:9"?" selected":""}>16:9 — wide</option>
+        </select>
+      </label>
       <label class="field"><span>Framing</span>
         <select class="input" id="s-reframe">
           <option value="auto"${s.reframe=="auto"?" selected":""}>Auto — follow the speaker</option>
@@ -525,7 +532,7 @@ SCREENS.settings = async (root) => {
   $("#s-pick").onclick = async () => { const d = await api("pick_output_folder").catch(() => null); if (d) $("#s-dir").value = d; };
   $("#s-save").onclick = async () => {
     const patch = {
-      outputHeight: Number($("#s-res").value), reframe: $("#s-reframe").value, burnCaptions: $("#s-caps").checked,
+      outputHeight: Number($("#s-res").value), reframe: $("#s-reframe").value, aspect: $("#s-aspect")?.value || "9:16", burnCaptions: $("#s-caps").checked,
       captionTemplate: $("#s-captpl")?.value || "classic", captionTranslateTo: $("#s-captlang")?.value?.trim() || "",
       clipsPerVideo: Number($("#s-count").value), minClipSeconds: Number($("#s-min").value), maxClipSeconds: Number($("#s-max").value),
       outputDir: $("#s-dir").value,
