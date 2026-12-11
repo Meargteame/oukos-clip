@@ -1,5 +1,5 @@
-// Converts ../src/*.ts into plain JavaScript in ./backend so the backend runs on
-// Electron's bundled Node (which can't run TypeScript). Uses Node's built-in type
+// Converts ../src/*.ts into plain JavaScript in ./backend so the sidecar runs on
+// the bundled Node runtime (which can't run TypeScript). Uses Node's built-in type
 // stripper, so it needs Node >= 22.13 on the build machine - not on users' machines.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";

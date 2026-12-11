@@ -7,12 +7,6 @@ const $$ = (selector) => document.querySelectorAll(selector);
 
 const ACTIVE_STATUSES = new Set(["fetching", "transcribing", "picking", "rendering"]);
 
-// Electron detection
-const isElectron = Boolean(window.electronAPI?.isElectron);
-if (isElectron) {
-  document.body.classList.add("electron");
-}
-
 let currentView = "studio";
 let currentReviewFilter = "review";
 let jobs = [];
@@ -257,11 +251,7 @@ $$(".sidebar-nav .nav-item").forEach((btn) => {
 
 function handleOpenSettings() {
   setSidebarOpen(false);
-  if (isElectron && window.electronAPI?.openSettings) {
-    window.electronAPI.openSettings();
-  } else {
-    openWebSettings();
-  }
+  openWebSettings();
 }
 
 $("#open-settings-btn").addEventListener("click", handleOpenSettings);
@@ -602,11 +592,7 @@ function renderLibrary() {
 
 // Open folder buttons
 function handleOpenFolder() {
-  if (isElectron && window.electronAPI?.openOutputFolder) {
-    window.electronAPI.openOutputFolder();
-  } else {
-    showToast(`Kept clips are in: ${healthData?.outputDir || "output/"}`);
-  }
+  showToast(`Kept clips are in: ${healthData?.outputDir || "output/"}`);
 }
 
 $("#btn-open-explorer").addEventListener("click", handleOpenFolder);
@@ -817,9 +803,6 @@ async function refresh() {
     const currentlyActive = new Set(jobs.filter((j) => ACTIVE_STATUSES.has(j.status)).map((j) => j.id));
     if (previouslyActiveJobIds.size > 0 && currentlyActive.size === 0) {
       showToast("✅ All clips rendered and ready for review!", "success");
-      if (isElectron && window.electronAPI?.showNotification) {
-        window.electronAPI.showNotification("oukos clip", "Your clips are ready for review!");
-      }
     }
     previouslyActiveJobIds = currentlyActive;
   } catch (err) {
@@ -845,31 +828,6 @@ document.addEventListener("visibilitychange", () => {
     void loadAnalytics();
   }
 });
-
-// --------------------------------------------------------------------------
-// Electron Desktop Integration
-// --------------------------------------------------------------------------
-if (isElectron) {
-  // Intercept external link clicks -> open in OS default browser
-  document.addEventListener("click", (e) => {
-    const a = e.target.closest("a");
-    if (!a) return;
-    const href = a.getAttribute("href");
-    if (a.target === "_blank" || (href && href.startsWith("http"))) {
-      e.preventDefault();
-      window.electronAPI.openExternalLink(href);
-    }
-  });
-
-  if (typeof window.electronAPI.onBackendReady === "function") {
-    window.electronAPI.onBackendReady(() => {
-      showToast("⚡ Desktop Studio Connected", "success");
-      refresh();
-      loadHealth();
-      loadAnalytics();
-    });
-  }
-}
 
 // Initial Boot
 loadHealth();

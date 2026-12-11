@@ -237,3 +237,17 @@ table.data .r { text-align: right; }
 .banner .btn { height: 34px; }
 
 .score-max { color: var(--faint); font-weight: 400; font-size: 0.85em; }
+
+/* ---------- Modal ---------- */
+.modal-backdrop[hidden] { display: none; }
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+  display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+}
+.modal {
+  width: 100%; max-width: 420px; background: var(--surface);
+  border: 1px solid var(--control); border-radius: var(--radius-card); padding: var(--pad);
+}
+.modal h2 { font-size: 16px; font-weight: 600; }
+.modal p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.modal-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; }

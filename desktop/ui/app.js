@@ -80,6 +80,34 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
 }
 
+function confirmModal(title, msg, okLabel = "Confirm") {
+  const backdrop = $("#confirm-modal");
+  if (!backdrop) return Promise.resolve(window.confirm(msg));
+  $("#confirm-title").textContent = title;
+  $("#confirm-msg").textContent = msg;
+  const okBtn = $("#confirm-ok");
+  const cancelBtn = $("#confirm-cancel");
+  okBtn.textContent = okLabel;
+  backdrop.hidden = false;
+  return new Promise((resolve) => {
+    const close = (result) => {
+      backdrop.hidden = true;
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      backdrop.onclick = null;
+      document.removeEventListener("keydown", onKey);
+      resolve(result);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close(false);
+    };
+    okBtn.onclick = () => close(true);
+    cancelBtn.onclick = () => close(false);
+    backdrop.onclick = (e) => { if (e.target === backdrop) close(false); };
+    document.addEventListener("keydown", onKey);
+  });
+}
+
 async function openExternal(url) {
   if (invoke) return invoke("open_external", { url });
   window.open(url, "_blank");
@@ -134,6 +162,8 @@ const SAMPLE_API = {
   link_start: () => ({ userCode: "H343-EE4G", verifyUrl: "https://farmclip.app/link?code=H343-EE4G" }),
   link_poll: () => ({ status: "pending" }),
   sign_out: () => { SAMPLE.account = { signedIn: false }; return { ok: true }; },
+  sync_videos: () => ({ ok: true, synced: SAMPLE.jobs.filter((j) => j.status === "done").length }),
+  notify: () => {},
   pick_output_folder: () => SAMPLE.settings.outputDir,
   open_output_folder: () => {},
 };
@@ -181,6 +211,7 @@ const SCREENS = {};
 async function navigate(route) {
   if (!NAV.some((n) => n.id === route)) route = "clip";
   state.route = route;
+  state._onJobsUpdate = null;
   renderNav();
   const screen = $("#screen");
   screen.innerHTML = `<div class="empty">Loading…</div>`;
@@ -239,14 +270,20 @@ SCREENS.clip = async (root) => {
 
   const health = await api("health").catch(() => null);
   const s = state._settings || (state._settings = await api("get_settings").catch(() => ({})));
-  if (health) $("#add-note").textContent = `${s.clipsPerVideo ?? 5} clips per video · ${s.minClipSeconds ?? 20}–${s.maxClipSeconds ?? 75}s · ${(s.outputHeight ?? 1280) === 1920 ? "1080×1920" : "720×1280"}${health.gemini ? "" : " · add your Gemini key in Settings"}`;
+  if (health) {
+    const aiNote = health.cloudAi ? " · Cloud AI" : health.gemini ? "" : " · sign in or add your Gemini key in Settings";
+    $("#add-note").textContent = `${s.clipsPerVideo ?? 5} clips per video · ${s.minClipSeconds ?? 20}–${s.maxClipSeconds ?? 75}s · ${s.aspect || "9:16"} · ${(s.outputHeight ?? 1280) === 1920 ? "1080p" : "720p"}${aiNote}`;
+  }
 
   const paint = () => {
+    const queueEl = $("#queue");
+    if (!queueEl) return;
     const active = state.jobs.filter((j) => j.status !== "done" || (j.clips || []).some((c) => c.status === "ready" && c.review === "unreviewed"));
-    $("#queue").innerHTML = active.length ? active.map(jobRow).join("") : `<div class="empty">Nothing in the queue. Paste links above to start.</div>`;
+    queueEl.innerHTML = active.length ? active.map(jobRow).join("") : `<div class="empty">Nothing in the queue. Paste links above to start.</div>`;
     $("#q-count").textContent = `${state.jobs.length} video${state.jobs.length === 1 ? "" : "s"}`;
     renderNav();
   };
+  state._onJobsUpdate = paint;
   paint();
 
   $("#add").addEventListener("submit", async (e) => {
@@ -262,8 +299,12 @@ SCREENS.clip = async (root) => {
     if (!btn) return;
     const jobId = btn.closest("[data-job]").dataset.job;
     try {
-      if (btn.dataset.act === "delete") { if (!confirm("Remove this video and its clips? Kept clips already saved stay.")) return; await api("delete_job", { jobId }); }
-      else await api("retry_job", { jobId });
+      if (btn.dataset.act === "delete") {
+        if (!(await confirmModal("Remove video", "Remove this video and its clips? Kept clips already saved stay.", "Remove"))) return;
+        await api("delete_job", { jobId });
+      } else {
+        await api("retry_job", { jobId });
+      }
       state.jobs = await api("list_jobs"); paint();
     } catch (err) { toast(err.message); }
   });
@@ -323,7 +364,7 @@ SCREENS.review = async (root) => {
     $("#rev-bulk").onclick = () => { const v = Number($("#rev-th").value); if (Number.isFinite(v)) threshold = v; bulkKeep(threshold); };
     const th = $("#rev-th"); if (th) th.onchange = () => { const v = Number(th.value); if (Number.isFinite(v)) threshold = v; };
   };
-  const send = async (it, review) => { await api("review_clip", { jobId: it.job.id, clipId: it.clip.id, review }); it.clip.review = review; };
+  const send = async (it, review) => { await api("review_clip", { jobId: it.job.id, clipId: it.clip.id, review }); it.clip.review = review; if (state.account?.signedIn) api("sync_videos").catch(() => {}); };
   const finish = () => { renderNav(); navigate("review"); };
   const decide = async (review) => {
     const it = queue[i];
@@ -429,7 +470,7 @@ SCREENS.account = async (root) => {
           <button class="btn btn-ghost btn-sm" style="margin-top:16px" data-ext="1" data-url="https://farmclip.app/billing">Manage plan ${icon("external")}</button>
         </div>
       </div>`;
-    $("#signout").onclick = async () => { if (!confirm("Sign this computer out? It will need to link again to clip.")) return; await api("sign_out"); state.account = await api("account_state"); navigate("account"); };
+    $("#signout").onclick = async () => { if (!(await confirmModal("Sign out", "Sign this computer out? It will need to link again to clip.", "Sign out"))) return; await api("sign_out"); state.account = await api("account_state"); navigate("account"); };
     return;
   }
   // signed out: device-link flow
@@ -462,7 +503,7 @@ async function startLink() {
     if (state.route !== "account") return;
     let poll;
     try { poll = await api("link_poll", { deviceCode: res.deviceCode }); } catch { poll = { status: "pending" }; }
-    if (poll.status === "approved") { state.account = await api("account_state"); toast("Signed in."); return navigate("account"); }
+    if (poll.status === "approved") { state.account = await api("account_state"); api("sync_videos").catch(() => {}); toast("Signed in."); return navigate("account"); }
     if (poll.status === "denied" || poll.status === "expired") { box.innerHTML = `<div class="empty">That request ${poll.status}. <button class="btn btn-ghost btn-sm" id="retry">Try again</button></div>`; $("#retry").onclick = startLink; return; }
     if (Date.now() - started < 10 * 60000) setTimeout(tick, 3000);
   };
@@ -473,14 +514,22 @@ async function startLink() {
 SCREENS.settings = async (root) => {
   const s = (state._settings = await api("get_settings"));
   const health = await api("health").catch(() => ({}));
+  const aiStatus = health.cloudAi
+    ? "✓ Using farmclip Cloud AI (signed in). Optional own key below overrides it."
+    : health.gemini
+      ? "✓ Own Gemini API key is set."
+      : "No key set yet — sign in on Account or add a Gemini key below.";
   root.innerHTML = pageHead("Settings", "All of this stays on this computer.") +
     `<div class="panel" style="max-width:720px">
       <div class="panel-head"><h2>Gemini</h2></div>
       <label class="field"><span>Your Gemini API key</span>
         <input class="input" id="s-key" type="password" placeholder="${s.geminiApiKey ? "•••••••• (saved)" : "AIza…"}" autocomplete="off" />
-        <div class="help">farmclip uses your own key, so you only pay Google for what you clip. Get one at aistudio.google.com/apikey.</div>
+        <div class="help">Optional if signed in. Get a key at aistudio.google.com/apikey.</div>
       </label>
-      <div class="help">${health.gemini ? "✓ A key is set." : "No key set yet — clipping needs one."}</div>
+      <label class="field"><span>Model</span>
+        <input class="input" id="s-model" spellcheck="false" placeholder="gemini-flash-latest" value="${esc(s.geminiModel||"")}" />
+      </label>
+      <div class="help">${esc(aiStatus)}</div>
     </div>
     <div class="panel" style="max-width:720px">
       <div class="panel-head"><h2>Output</h2></div>
@@ -505,6 +554,15 @@ SCREENS.settings = async (root) => {
           <option value="auto"${s.reframe=="auto"?" selected":""}>Auto — follow the speaker</option>
           <option value="center"${s.reframe=="center"?" selected":""}>Centre crop</option>
           <option value="fit"${s.reframe=="fit"?" selected":""}>Fit — whole frame on blurred background</option>
+        </select>
+      </label>
+      <label class="field"><span>Video encoder</span>
+        <select class="input" id="s-enc">
+          <option value="auto"${(s.encoder||"auto")==="auto"?" selected":""}>Auto (NVIDIA NVENC if available, else x264)</option>
+          <option value="nvenc"${s.encoder==="nvenc"?" selected":""}>NVIDIA NVENC</option>
+          <option value="qsv"${s.encoder==="qsv"?" selected":""}>Intel QuickSync (QSV)</option>
+          <option value="amf"${s.encoder==="amf"?" selected":""}>AMD AMF</option>
+          <option value="x264"${s.encoder==="x264"?" selected":""}>CPU (libx264)</option>
         </select>
       </label>
       <label class="field"><span><input type="checkbox" id="s-caps" ${s.burnCaptions?"checked":""} style="margin-right:8px">Burn in word-by-word captions</span></label>
@@ -533,13 +591,15 @@ SCREENS.settings = async (root) => {
   $("#s-pick").onclick = async () => { const d = await api("pick_output_folder").catch(() => null); if (d) $("#s-dir").value = d; };
   $("#s-save").onclick = async () => {
     const patch = {
-      outputHeight: Number($("#s-res").value), reframe: $("#s-reframe").value, aspect: $("#s-aspect")?.value || "9:16", burnCaptions: $("#s-caps").checked,
+      geminiModel: $("#s-model")?.value?.trim() || "",
+      outputHeight: Number($("#s-res").value), reframe: $("#s-reframe").value, aspect: $("#s-aspect")?.value || "9:16", encoder: $("#s-enc")?.value || "auto",
+      burnCaptions: $("#s-caps").checked,
       captionTemplate: $("#s-captpl")?.value || "classic", captionTranslateTo: $("#s-captlang")?.value?.trim() || "",
       clipsPerVideo: Number($("#s-count").value), minClipSeconds: Number($("#s-min").value), maxClipSeconds: Number($("#s-max").value),
       outputDir: $("#s-dir").value,
     };
     const key = $("#s-key").value.trim(); if (key) patch.geminiApiKey = key;
-    try { await api("save_settings", { settings: patch }); $("#s-saved").textContent = "Saved."; setTimeout(() => ($("#s-saved").textContent = ""), 2500); toast("Settings saved."); }
+    try { state._settings = await api("save_settings", { settings: patch }); $("#s-saved").textContent = "Saved."; setTimeout(() => ($("#s-saved").textContent = ""), 2500); toast("Settings saved."); }
     catch (e) { toast(e.message); }
   };
 };
@@ -565,11 +625,31 @@ async function boot() {
   try { state.account = await api("account_state"); } catch { state.account = { signedIn: false }; }
   renderNav();
   await navigate(location.hash.slice(1) || "clip");
-  // light polling so the queue and review counts stay live
+  if (state.account?.signedIn) api("sync_videos").catch(() => {});
+
+  const prevStatus = new Map((state.jobs || []).map((j) => [j.id, j.status]));
+  // light polling so the queue, notifications, and review counts stay live
   setInterval(async () => {
-    if (!document.hidden) {
-      try { state.jobs = await api("list_jobs"); renderNav(); } catch {}
-    }
+    try {
+      const next = (await api("list_jobs")) || [];
+      let completedNow = false;
+      for (const j of next) {
+        if (j.status === "done" && prevStatus.get(j.id) && prevStatus.get(j.id) !== "done") {
+          completedNow = true;
+          if (document.hidden) {
+            api("notify", {
+              title: "Clips ready",
+              body: `${j.title || j.url} — ${(j.clips || []).filter((c) => c.status === "ready").length} clips ready for review.`,
+            }).catch(() => {});
+          }
+        }
+        prevStatus.set(j.id, j.status);
+      }
+      state.jobs = next;
+      if (state._onJobsUpdate) state._onJobsUpdate();
+      else renderNav();
+      if (completedNow && state.account?.signedIn) api("sync_videos").catch(() => {});
+    } catch {}
   }, 2500);
 }
 boot();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isJsonContentType, rejectReason } from "../src/guard.ts";
 
-test("the app's own pages, Electron and server-side callers are allowed", () => {
+test("the app's own pages and server-side callers are allowed", () => {
   assert.equal(rejectReason({ method: "POST", host: "localhost:4321", origin: "http://localhost:4321" }), undefined);
   assert.equal(rejectReason({ method: "POST", host: "127.0.0.1:51234", origin: "http://127.0.0.1:51234" }), undefined);
   assert.equal(rejectReason({ method: "DELETE", host: "127.0.0.1:4321" }), undefined, "no Origin: curl or the website's server");

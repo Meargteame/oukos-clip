@@ -37,6 +37,9 @@ export const config = {
   root,
   port: num("PORT", 4321),
   geminiApiKey: (process.env.GEMINI_API_KEY ?? "").trim(),
+  /** When set (device is signed in), clip picking goes through farmclip's cloud instead of a local key. */
+  cloudAiUrl: (process.env.FARMCLIP_AI_URL ?? "").trim(),
+  cloudAiToken: (process.env.FARMCLIP_AI_TOKEN ?? "").trim(),
   geminiModel: (process.env.GEMINI_MODEL ?? "").trim() || "gemini-flash-latest",
   /** Tried when the main model is overloaded. Comma-separated; models the key can't use are skipped. */
   geminiFallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.6-flash")

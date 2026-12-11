@@ -1,4 +1,5 @@
 # Per-package
+node_modules/
 entry-point/node_modules/
 web/node_modules/
 desktop/node_modules/

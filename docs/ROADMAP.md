@@ -121,7 +121,7 @@ What the codebase already does, mapped against OpusClip:
 | Scheduler and publishing | ✅ | ❌ | — |
 | API, webhooks, MCP | ✅ | ❌ | — |
 | Accounts, teams, billing | ✅ | ⚠️ website has demo login only | `my-platform/src/lib/mock-auth.server.ts` |
-| Desktop app | ❌ | ✅ Windows (Electron) | `desktop/` |
+| Desktop app | ❌ | ✅ Windows (Tauri) | `desktop/` |
 
 **Our advantages already in code:** high-volume batch processing on cheap hardware, a review-first workflow, word-accurate cuts, real speaker tracking, and a desktop app that runs on the user's own machine at near-zero server cost.
 
@@ -155,7 +155,7 @@ What the codebase already does, mapped against OpusClip:
 
 | Trade-off | Answer |
 |---|---|
-| Windows only today | Mac build in months 4–6 (Electron supports it; ffmpeg, yt-dlp and ONNX have Mac builds). |
+| Windows only today | Mac build in months 4–6 (Tauri supports it; ffmpeg, yt-dlp and ONNX have Mac builds). |
 | Speed depends on the user's hardware | Hardware encoding (Sprint 0), pipeline overlap, clear minimum specs on the download page. |
 | Scheduled posts need the app running | Start with "post now / post while the app is open"; add an optional cloud relay later. |
 | Desktop apps are easier to pirate | The real value gate is the AI and account services, which live server-side (see below). |
@@ -175,7 +175,7 @@ Recommendation: **B for launch, C later.** The transcript-based pick is a small 
 ## Part 4: Architecture
 
 ```
-┌──────────────── Desktop app (Electron, Windows → Mac) ─────────────────┐
+┌───────────────── Desktop app (Tauri, Windows → Mac) ───────────────────┐
 │ UI (review, editor) ──► local Node backend (src/): queue, yt-dlp,      │
 │                         transcript, faces (ONNX), reframe, ffmpeg      │
 │                         clips stay on disk; posting via platform APIs  │
@@ -200,9 +200,9 @@ Recommendation: **B for launch, C later.** The transcript-based pick is a small 
 | Database | Neon Postgres (works from Cloudflare via its serverless driver) |
 | App ↔ account linking | OAuth 2.0 device flow: the app shows a code, the user approves it on the website |
 | Payments | Stripe Checkout + Customer Portal + webhooks |
-| Installer and updates | electron-builder NSIS + `electron-updater`; feed on R2 or GitHub Releases |
+| Installer and updates | Tauri NSIS installer; publish assets on GitHub Releases |
 | Code signing | Windows code-signing certificate (Azure Trusted Signing is the cheapest); without it SmartScreen warns every user |
-| Crash reporting | Sentry (Electron + website) |
+| Crash reporting | Sentry (Tauri app + website) |
 | Product analytics | PostHog, opt-in in the app |
 
 ---
@@ -230,17 +230,17 @@ Two-week sprints, two developers. **D** = desktop work, **W** = website work.
 | **W** Real auth | Better Auth + Neon; keep the existing login, signup and reset pages. |
 | **W** Device flow | `POST /api/device/code` returns a device code and a short user code; `/link?code=ABCD-EFGH` lets a signed-in user approve; the app polls `POST /api/device/token`. Tokens stored hashed in a `devices` table. |
 | **W** Linked computers | Dashboard lists devices (name, OS, app version, last seen) with "Sign out this computer". |
-| **D** Sign-in screen | First launch: "Sign in with your browser" opens `/link`, shows the code, polls, stores the token with Electron `safeStorage`. |
+| **D** Sign-in screen | First launch: "Sign in with your browser" opens `/link`, shows the code, polls, and stores the approved device token locally. |
 | **W/D** `/api/me` | Returns user, plan and entitlements; the app caches it for offline use (7-day grace). |
 
 ### Sprint 2: distribution
 
 | Task | Detail |
 |---|---|
-| **D** Signed installer | Code signing in electron-builder; builds in GitHub Actions on a Windows runner. |
-| **D** Auto-update | `electron-updater` with stable and beta channels; "Restart to update" banner. |
+| **D** Signed installer | Code signing for the Tauri NSIS installer; builds in GitHub Actions on a Windows runner. |
+| **D** Auto-update | Tauri updater with stable and beta channels; "Restart to update" banner. |
 | **W** Download page | `/download`: version, release notes, system requirements; the dashboard button reads `VITE_DESKTOP_DOWNLOAD_URL`. |
-| **D/W** Crash reporting | Sentry in Electron main, renderer and backend; release tagging. |
+| **D/W** Crash reporting | Sentry in the Tauri app, renderer and backend; release tagging. |
 | **D** First-run checks | GPU encoder, disk space, write access; friendly fixes instead of raw ffmpeg errors. |
 
 ### Sprint 3: billing and the AI proxy

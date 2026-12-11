@@ -3,11 +3,11 @@
 //
 //   engine-dist/
 //     backend/        compiled engine (.js)
-//     onnxruntime-node/  pruned to win32-x64 (ORT_PATH points here)
+//     onnxruntime-node/  pruned to win32-x64 + flattened runtime deps (ORT_PATH points here)
 //     models/         the face model
 //     node.exe        the runtime that runs the engine
 //     bin/            ffmpeg.exe, yt-dlp.exe
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,15 +33,19 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // 1. The compiled engine.
-cpSync(need(path.join(desktop, "backend"), "backend"), path.join(out, "backend"), { recursive: true });
+cpSync(need(path.join(desktop, "backend"), "backend"), path.join(out, "backend"), { recursive: true, dereference: true });
 
-// 2. onnxruntime-node, pruned to win32-x64 (drops ~250MB of other platforms).
-const ortSrc = need(path.join(desktop, "node_modules", "onnxruntime-node"), "onnxruntime-node");
+// 2. onnxruntime-node, pruned to win32-x64 (drops ~250MB of other platforms) and dereferenced so
+//    pnpm symlinks/junctions copy cleanly and transitive deps are bundled in ortOut/node_modules.
+const ortLink = need(path.join(desktop, "node_modules", "onnxruntime-node"), "onnxruntime-node");
+const ortSrc = realpathSync(ortLink);
 const ortOut = path.join(out, "onnxruntime-node");
 cpSync(ortSrc, ortOut, {
   recursive: true,
+  dereference: true,
   filter: (src) => {
     const rel = path.relative(ortSrc, src).replaceAll("\\", "/");
+    if (rel === "node_modules" || rel.startsWith("node_modules/")) return false; // copied flattened below
     if (!rel.startsWith("bin/")) return true; // keep all JS/package files
     // Inside bin/, keep only win32/x64 (and the folders leading to it).
     const parts = rel.split("/"); // bin / napi-vN / <os> / <arch> / ...
@@ -51,6 +55,44 @@ cpSync(ortSrc, ortOut, {
     return true;
   },
 });
+
+// Resolve transitive dependencies from pnpm's virtual store or hoisted node_modules.
+function resolveDep(fromPkgRealDir, depName) {
+  let dir = fromPkgRealDir;
+  for (let i = 0; i < 6; i++) {
+    const inside = path.join(dir, "node_modules", depName);
+    if (existsSync(inside)) return realpathSync(inside);
+    const sibling = path.join(path.dirname(dir), depName);
+    if (existsSync(sibling)) return realpathSync(sibling);
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  const top = path.join(desktop, "node_modules", depName);
+  return existsSync(top) ? realpathSync(top) : null;
+}
+
+const copiedDeps = new Set();
+const queue = [ortSrc];
+const depsOut = path.join(ortOut, "node_modules");
+mkdirSync(depsOut, { recursive: true });
+while (queue.length) {
+  const pkgDir = queue.shift();
+  const pkgJsonPath = path.join(pkgDir, "package.json");
+  if (!existsSync(pkgJsonPath)) continue;
+  const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
+  for (const depName of Object.keys(pkg.dependencies || {})) {
+    const depReal = resolveDep(pkgDir, depName);
+    if (!depReal || copiedDeps.has(depName)) continue;
+    copiedDeps.add(depName);
+    cpSync(depReal, path.join(depsOut, depName), {
+      recursive: true,
+      dereference: true,
+      filter: (src) => path.basename(src) !== "node_modules",
+    });
+    queue.push(depReal);
+  }
+}
 
 // 3. Face model.
 mkdirSync(path.join(out, "models"), { recursive: true });
@@ -80,4 +122,4 @@ const mb = (p) => {
   walk(p);
   return Math.round(total / 1e6);
 };
-console.log(`stage-engine: wrote ${out} (~${mb(out)} MB)`);
+console.log(`stage-engine: wrote ${out} (~${mb(out)} MB, ${copiedDeps.size} runtime deps)`);

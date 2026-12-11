@@ -101,13 +101,15 @@ async function health() {
     toolVersion(config.ffmpeg, ["-version"]),
     onnxAvailable() ? Promise.resolve("onnx") : toolVersion(config.python, ["-c", "import cv2; print(cv2.__version__)"]),
   ]);
+  const cloudAi = Boolean(config.cloudAiUrl && config.cloudAiToken);
   return {
     encoder: await pickEncoder(),
     ytDlp,
     ffmpeg: ffmpeg ? ffmpeg.replace(/^ffmpeg version (\S+).*/, "$1") : null,
     faces,
     reframe: config.reframe,
-    gemini: Boolean(config.geminiApiKey),
+    gemini: Boolean(config.geminiApiKey || cloudAi),
+    cloudAi,
     model: config.geminiModel,
     outputDir: config.outputDir,
     settings: {
@@ -181,5 +183,7 @@ createServer((req, res) => {
   });
 }).listen(config.port, "127.0.0.1", () => {
   console.log(`oukos-clip running at http://localhost:${config.port}`);
-  if (!config.geminiApiKey) console.warn("GEMINI_API_KEY is missing - add it to .env");
+  if (!config.geminiApiKey && !(config.cloudAiUrl && config.cloudAiToken)) {
+    console.warn("GEMINI_API_KEY is missing - add it to .env");
+  }
 });

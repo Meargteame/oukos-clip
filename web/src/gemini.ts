@@ -72,8 +72,12 @@ function describeNetworkError(error: unknown): string {
 
 /** Call Gemini with a JSON response schema and return the parsed JSON. Retries overloads, rate limits and network errors. */
 export async function generateJson(request: GeminiRequest): Promise<unknown> {
+  // When signed in, calls go through farmclip's cloud (our key), so the user needs no key of their own.
+  if (config.cloudAiUrl && config.cloudAiToken) {
+    return generateJsonViaCloud(request);
+  }
   if (!config.geminiApiKey) {
-    throw new Error("No Gemini API key. Add it in Settings (or GEMINI_API_KEY in .env) and restart.");
+    throw new Error("No Gemini API key. Sign in to use farmclip's cloud, or add your own key in Settings.");
   }
   // Less "thinking" = ~4x faster and ~3x cheaper with near-identical clip picks (measured).
   // Models that don't accept the setting get it dropped automatically (see the 400 handling below).
@@ -186,4 +190,58 @@ export async function generateJson(request: GeminiRequest): Promise<unknown> {
     }
   }
   throw lastError ?? new TransientError("Gemini request failed.");
+}
+
+/**
+ * Cloud transport: send the request to farmclip's server, which calls Gemini with our key and meters
+ * usage against the signed-in account. Keeps the engine's retry behaviour: busy/network errors become
+ * TransientError so the job queue re-queues them.
+ */
+async function generateJsonViaCloud(request: GeminiRequest): Promise<unknown> {
+  const body = JSON.stringify({
+    parts: request.parts,
+    schema: request.schema,
+    systemInstruction: request.systemInstruction,
+    lowMediaResolution: request.lowMediaResolution,
+  });
+  let lastError: Error | undefined;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    if (attempt > 0) await delay(backoffMs(attempt), request.signal);
+    let response: Response;
+    try {
+      const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      response = await fetch(config.cloudAiUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${config.cloudAiToken}` },
+        body,
+        signal: request.signal ? AbortSignal.any([request.signal, timeout]) : timeout,
+      });
+    } catch (error) {
+      if (request.signal?.aborted) throw new Error("Cancelled.");
+      lastError = new TransientError(describeNetworkError(error));
+      continue;
+    }
+
+    if (response.status === 401) throw new Error("This computer is signed out. Sign in again on the Account screen.");
+    if (response.status === 402) throw new Error("You've used this month's farmclip clips. Upgrade your plan or add your own Gemini key.");
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 300);
+      if (!RETRYABLE.has(response.status)) throw new Error(`farmclip cloud error ${response.status}: ${detail}`);
+      lastError = new TransientError("farmclip cloud is busy right now.");
+      continue;
+    }
+
+    const data = (await response.json().catch(() => null)) as { result?: unknown; usage?: Usage; error?: string } | null;
+    if (!data) {
+      lastError = new TransientError("farmclip cloud returned an unreadable answer.");
+      continue;
+    }
+    if (data.error) throw new Error(data.error);
+    if (data.usage) {
+      recordUsage(data.usage);
+      request.onUsage?.(data.usage);
+    }
+    return data.result;
+  }
+  throw lastError ?? new TransientError("farmclip cloud request failed.");
 }

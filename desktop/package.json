@@ -1,81 +1,21 @@
 {
-  "name": "oukos-clip-desktop",
-  "version": "0.1.0",
+  "name": "farmclip-desktop",
+  "version": "0.2.0",
   "private": true,
-  "description": "Electron desktop wrapper for oukos-clip.",
+  "description": "Tauri desktop wrapper for farmclip.",
   "author": "oukos",
-  "main": "main.js",
   "scripts": {
     "build:backend": "node scripts/build-backend.mjs",
-    "start": "npm run build:backend && electron .",
-    "dev": "npm run build:backend && electron . --dev",
-    "build": "npm run build:backend && electron-builder --win",
-    "build:zip": "npm run build:backend && electron-builder --win zip",
+    "stage:engine": "node scripts/stage-engine.mjs",
+    "dev": "node scripts/build-backend.mjs && tauri dev",
+    "start": "pnpm run dev",
+    "build": "node scripts/build-backend.mjs && node scripts/stage-engine.mjs && tauri build",
     "build:installer": "node scripts/build-backend.mjs && node scripts/stage-engine.mjs && tauri build"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.0"
+    "@tauri-apps/cli": "^2.13.0"
   },
   "dependencies": {
     "onnxruntime-node": "^1.31.1"
-  },
-  "build": {
-    "appId": "com.oukos.clip",
-    "productName": "oukos clip",
-    "asar": false,
-    "electronDist": "node_modules/electron/dist",
-    "electronLanguages": [
-      "en-US"
-    ],
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "main.js",
-      "preload.js",
-      "settings.html",
-      "settings.css",
-      "settings.js",
-      "assets/**",
-      "backend/**",
-      "!node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin}/**",
-      "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
-      "!node_modules/onnxruntime-node/bin/napi-v*/win32/x64/{DirectML,dxcompiler}.dll"
-    ],
-    "extraResources": [
-      {
-        "from": "../web/public",
-        "to": "public",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../web/models",
-        "to": "models",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "bin",
-        "to": "bin",
-        "filter": [
-          "*.exe"
-        ]
-      }
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "assets/icon.ico"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "oukos clip"
-    }
   }
 }

@@ -111,60 +111,6 @@ a {
 }
 
 /* --------------------------------------------------------------------------
-   Window Titlebar (Electron overlay region — hidden in browser mode)
-   -------------------------------------------------------------------------- */
-.window-titlebar {
-  height: 38px;
-  width: 100%;
-  background: var(--color-brand-satin-deep-black);
-  border-bottom: 1px solid var(--color-border);
-  display: none;
-  align-items: center;
-  position: relative;
-  z-index: 100;
-  -webkit-app-region: drag;
-}
-
-body.electron .window-titlebar {
-  display: flex;
-}
-
-.titlebar-drag-region {
-  padding-left: 18px;
-  display: flex;
-  align-items: center;
-}
-
-.window-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--color-brand-cerebellum-grey);
-}
-
-.window-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--color-tertiary);
-}
-
-.window-badge {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  background: rgba(204, 232, 67, 0.15);
-  color: var(--color-tertiary);
-  border: 1px solid rgba(204, 232, 67, 0.3);
-}
-
-/* --------------------------------------------------------------------------
    Mobile Header & Drawer Backdrop
    -------------------------------------------------------------------------- */
 .mobile-header {
@@ -218,10 +164,6 @@ body.electron .window-titlebar {
   width: 100vw;
   background: var(--color-surface);
   overflow: hidden;
-}
-
-body.electron .app-layout {
-  height: calc(100vh - 38px);
 }
 
 /* --------------------------------------------------------------------------
@@ -1669,10 +1611,6 @@ body.electron .app-layout {
     height: calc(100vh - 48px);
   }
 
-  body.electron .app-layout {
-    height: calc(100vh - 86px);
-  }
-
   .sidebar {
     position: fixed;
     top: 48px;
@@ -1682,10 +1620,6 @@ body.electron .app-layout {
     transform: translateX(-100%);
     transition: transform 0.2s ease;
     overflow-y: auto;
-  }
-
-  body.electron .sidebar {
-    top: 86px;
   }
 
   body.sidebar-open .sidebar {

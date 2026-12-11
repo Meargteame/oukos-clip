@@ -1,12 +1,13 @@
 {
   "name": "oukos-clip-monorepo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "oukos-clip monorepo: my-platform (landing+account site), web (web clip engine), desktop (Electron). entry-point/ is a dormant backup copy of my-platform.",
+  "description": "farmclip / oukos-clip monorepo: my-platform (landing+account site), web (clip engine + web UI), desktop (Rust/Tauri desktop app).",
   "scripts": {
     "landing": "cd my-platform && npm run dev",
     "web": "cd web && pnpm start",
-    "desktop": "cd desktop && pnpm start",
-    "install:all": "pnpm --filter entry-point install && pnpm --filter web install && pnpm --filter desktop install"
+    "desktop": "cd desktop && pnpm dev",
+    "build:installer": "cd desktop && pnpm build:installer",
+    "install:all": "pnpm --filter my-platform install && pnpm --filter web install && pnpm --filter desktop install"
   }
 }
