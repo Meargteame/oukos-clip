@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseJson3 } from "../src/captions.ts";
+import { hasUsefulTranscript, parseJson3 } from "../src/captions.ts";
 import { pickSubtitleTrack, parseVideoInfo } from "../src/youtube.ts";
 
 test("parses auto-caption words with per-word offsets", () => {
@@ -32,6 +32,15 @@ test("drops '>>' speaker-change markers", () => {
     events: [{ tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: ">> I" }, { utf8: " see", tOffsetMs: 500 }, { utf8: " >>", tOffsetMs: 900 }] }],
   });
   assert.deepEqual(words.map((w) => w.text), ["I", "see"]);
+});
+
+test("sound-effect labels do not make a sparse transcript usable for clip picking", () => {
+  const sparse = [
+    ...Array.from({ length: 31 }, () => ({ text: "[Music]", start: 0, end: 1 })),
+    ...Array.from({ length: 4 }, (_, i) => ({ text: `word${i}`, start: i, end: i + 1 })),
+  ];
+  assert.equal(hasUsefulTranscript(sparse), false);
+  assert.equal(hasUsefulTranscript(Array.from({ length: 31 }, (_, i) => ({ text: `word${i}`, start: i, end: i + 1 }))), true);
 });
 
 test("spreads manual caption lines across their duration", () => {

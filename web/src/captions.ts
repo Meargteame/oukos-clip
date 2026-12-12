@@ -95,3 +95,7 @@ function round(value: number): number {
 export function isSoundTag(text: string): boolean {
   return /^(\[.*\]|\(.*\))[.,!?]*$/.test(text.trim());
 }
+
+export function hasUsefulTranscript(words: readonly Word[], minimumWords = 30): boolean {
+  return words.filter((word) => !isSoundTag(word.text)).length > minimumWords;
+}

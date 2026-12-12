@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Word } from "./captions.ts";
+import { hasUsefulTranscript, type Word } from "./captions.ts";
 import { config } from "./config.ts";
 import { addUsage, emptyUsage, loadUsage, type Usage } from "./usage.ts";
 import { generateJson, TransientError } from "./gemini.ts";
@@ -350,7 +350,7 @@ async function pickClips(job: Job, info: VideoInfo, words: Word[] | undefined, s
   };
   // Ask for a couple of spare ideas so overlaps/rejects still leave enough clips.
   const askSettings = { ...settings, count: settings.count + 2 };
-  if (words && words.length > 30) {
+  if (words && hasUsefulTranscript(words)) {
     const transcript = words;
     update(job, { status: "picking", message: "Gemini is reading the transcript", transcriptSource: "captions" });
     const json = await generateJson({
