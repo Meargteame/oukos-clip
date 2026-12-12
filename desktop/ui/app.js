@@ -29,6 +29,12 @@ const clock = (s) => {
   return h ? `${h}:${x(m)}:${x(s % 60)}` : `${m}:${x(s % 60)}`;
 };
 const money = (u) => (!u ? "$0" : u < 0.01 ? `$${u.toFixed(4)}` : `$${u.toFixed(2)}`);
+const planUsage = (plan) => {
+  const used = plan.videosUsed ?? 0;
+  return plan.videosPerMonth == null
+    ? `${used} videos this month · Unlimited`
+    : `${used} of ${plan.videosPerMonth} videos this month`;
+};
 const ACTIVE = new Set(["fetching", "transcribing", "picking", "rendering"]);
 const STATUS_LABEL = { queued: "Queued", fetching: "Fetching", transcribing: "Captions", picking: "Finding clips", rendering: "Rendering", done: "Done", error: "Failed" };
 
@@ -204,7 +210,7 @@ function renderNav() {
     : `<span class="who"><small>Not signed in</small></span>`;
   $("#crumb-page").textContent = NAV.find((n) => n.id === state.route)?.label || "";
   const u = state._usage;
-  $("#topstat").innerHTML = a?.plan ? `<b>${a.plan.videosUsed ?? 0}</b> of ${a.plan.videosPerMonth} videos this month` : "";
+  $("#topstat").innerHTML = a?.plan ? esc(planUsage(a.plan)) : "";
 }
 
 const SCREENS = {};
@@ -466,7 +472,7 @@ SCREENS.account = async (root) => {
         </div>
         <div class="panel"><div class="panel-head"><h2>Plan</h2></div>
           <p style="font-size:24px;font-weight:500">${esc(a.plan?.name || "Free")}</p>
-          <p class="help" style="margin-top:4px">${a.plan ? `${a.plan.videosUsed ?? 0} of ${a.plan.videosPerMonth} videos this month` : ""}</p>
+          <p class="help" style="margin-top:4px">${a.plan ? esc(planUsage(a.plan)) : ""}</p>
           <button class="btn btn-ghost btn-sm" style="margin-top:16px" data-ext="1" data-url="https://farmclip.app/billing">Manage plan ${icon("external")}</button>
         </div>
       </div>`;
